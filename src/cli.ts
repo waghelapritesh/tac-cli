@@ -138,6 +138,33 @@ program
     });
   });
 
+program
+  .command('do')
+  .description('Run a TAC action (stats, learn, debug, etc.)')
+  .argument('[action]', 'Action to run')
+  .argument('[args...]', 'Action arguments')
+  .action(async (action?: string, args?: string[]) => {
+    const { runDo } = await import('./commands/do.js');
+    const allArgs = action ? [action, ...(args ?? [])] : [];
+    const output = await runDo(allArgs);
+    console.log(output);
+  });
+
+program
+  .command('ship')
+  .description('Run SHIP stage (code review + PR) on current feature')
+  .action(async () => {
+    const { PipelineEngine } = await import('./pipeline/engine.js');
+    const engine = new PipelineEngine('.tac');
+    const state = await engine.loadState();
+    if (!state) {
+      console.log('No active feature. Use `tac new "idea"` to start a feature.');
+      return;
+    }
+    console.log(`Running SHIP stage for: ${state.description}`);
+    console.log('Use `tac new` for full pipeline or `tac do review` for standalone review.');
+  });
+
 // Stub commands for future plans
 const stubs = [
   { name: 'ask', desc: 'Ask questions about the codebase' },
