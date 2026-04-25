@@ -1,0 +1,1 @@
+{"name":"generic","scaffold":{"appDir":"src/"},"safety":{"frozenPaths":[],"corePages":[],"neverDo":[]},"deploy":{"method":"manual","services":[]},"patterns":{}}

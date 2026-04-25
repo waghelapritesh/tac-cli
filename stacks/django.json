@@ -1,0 +1,1 @@
+{"name":"django","scaffold":{"appDir":"{app}/","templates":"{app}/templates/","deploy":"scripts/deploy/"},"safety":{"frozenPaths":[],"corePages":[],"neverDo":["create superusers without permission"]},"deploy":{"method":"ssh","services":[]},"patterns":{"apiStyle":"DRF ViewSet","testStyle":"pytest"}}

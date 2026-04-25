@@ -1,0 +1,1 @@
+{"name":"react","scaffold":{"appDir":"src/","templates":"src/components/"},"safety":{"frozenPaths":[],"corePages":[],"neverDo":[]},"deploy":{"method":"npm","services":[]},"patterns":{"apiStyle":"fetch/axios","testStyle":"vitest"}}
