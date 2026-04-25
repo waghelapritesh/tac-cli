@@ -1,8 +1,8 @@
 import { Command } from 'commander';
-import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
 import path from 'path';
 import fs from 'fs';
+import readline from 'readline';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -34,18 +34,72 @@ program
 
 program
   .command('status')
-  .description('Show current feature status')
-  .action(() => {
-    console.log('No active feature. Use `tac` to start a REPL session or `tac new` to start a feature.');
+  .description('Show current feature pipeline status')
+  .action(async () => {
+    const { PipelineEngine } = await import('./pipeline/engine.js');
+    const engine = new PipelineEngine('.tac');
+    const state = await engine.loadState();
+    if (!state) {
+      console.log('No active feature. Use `tac new "idea"` to start a feature.');
+      return;
+    }
+    console.log(`Feature: ${state.description}`);
+    console.log(`Stage:   ${state.stage}`);
+    console.log(`Mode:    ${state.mode}`);
+    console.log(`Started: ${state.startedAt}`);
+    console.log(`Updated: ${state.updatedAt}`);
+    if (state.stageData.failReason) {
+      console.log(`Failed:  ${state.stageData.failReason}`);
+    }
+  });
+
+program
+  .command('new')
+  .description('Start a new feature from an idea (ASK→DESIGN→SAFE)')
+  .argument('<description>', 'Feature description')
+  .action(async (description: string) => {
+    const { runPipeline } = await import('./commands/pipeline.js');
+    await runPipeline(description, 'full');
+  });
+
+program
+  .command('think')
+  .description('Think through a feature (ASK→DESIGN only)')
+  .argument('<description>', 'Feature description')
+  .action(async (description: string) => {
+    const { runPipeline } = await import('./commands/pipeline.js');
+    await runPipeline(description, 'think');
+  });
+
+program
+  .command('build')
+  .description('Build a feature with smart gate (same as new for now)')
+  .argument('<description>', 'Feature description')
+  .action(async (description: string) => {
+    const { runPipeline } = await import('./commands/pipeline.js');
+    await runPipeline(description, 'full');
+  });
+
+program
+  .command('go')
+  .description('Resume work from last session')
+  .action(async () => {
+    const { PipelineEngine } = await import('./pipeline/engine.js');
+    const engine = new PipelineEngine('.tac');
+    const state = await engine.loadState();
+    if (!state) {
+      console.log('No saved state found. Use `tac new "idea"` to start.');
+      return;
+    }
+    console.log(`Resuming: ${state.description} (stage: ${state.stage})`);
+    // Future: actually resume from the saved stage
+    console.log('Resume functionality coming in a future update.');
   });
 
 // Stub commands for future plans
 const stubs = [
-  { name: 'new', desc: 'Start a new feature from an idea' },
   { name: 'ask', desc: 'Ask questions about the codebase' },
   { name: 'design', desc: 'Design a feature with AI' },
-  { name: 'build', desc: 'Build a feature with AI' },
-  { name: 'go', desc: 'Resume work from last session' },
   { name: 'init', desc: 'Initialize TAC in a project' },
 ];
 
