@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "type": "module",
   "bin": {
+    "tac-cli": "dist/index.js",
     "tac": "dist/index.js"
   },
   "main": "dist/index.js",
