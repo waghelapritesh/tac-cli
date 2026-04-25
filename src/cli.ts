@@ -84,7 +84,26 @@ program
   .command('go')
   .description('Resume work from last session')
   .action(async () => {
+    const { RecoveryManager } = await import('./session/recovery.js');
+    const { SessionManager } = await import('./session/manager.js');
     const { PipelineEngine } = await import('./pipeline/engine.js');
+
+    const recovery = new RecoveryManager(process.cwd());
+    const session = new SessionManager(process.cwd());
+
+    // Check for crash
+    const crash = await recovery.detectCrash();
+    if (crash.crashed) {
+      console.log(`Crash detected: ${crash.reason}`);
+      const options = await recovery.recover();
+      if (options.canResume) {
+        console.log(`Last feature: ${options.featureId} (stage: ${options.lastStage})`);
+        console.log(`Options: ${options.options.join(', ')}`);
+      }
+      console.log('Stale lock cleaned. You can now run `tac new` or `tac go` again.');
+      return;
+    }
+
     const engine = new PipelineEngine('.tac');
     const state = await engine.loadState();
     if (!state) {
@@ -94,6 +113,29 @@ program
     console.log(`Resuming: ${state.description} (stage: ${state.stage})`);
     // Future: actually resume from the saved stage
     console.log('Resume functionality coming in a future update.');
+  });
+
+program
+  .command('dashboard')
+  .description('Toggle dashboard view for active pipeline')
+  .action(async () => {
+    const { PipelineEngine } = await import('./pipeline/engine.js');
+    const engine = new PipelineEngine('.tac');
+    const state = await engine.loadState();
+    if (!state) {
+      console.log('No active pipeline. Use `tac new "idea"` to start a feature.');
+      return;
+    }
+    const { TerminalDashboard } = await import('./dashboard/components.js');
+    const dashboard = new TerminalDashboard();
+    dashboard.render({
+      feature: state.description,
+      stage: state.stage,
+      progress: { current: 0, total: 0 },
+      agents: [],
+      logs: [],
+      cost: { tokens: 0, cents: 0 },
+    });
   });
 
 // Stub commands for future plans

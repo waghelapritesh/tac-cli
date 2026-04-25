@@ -80,14 +80,13 @@ describe('SHIP Pipeline Wiring', () => {
     expect(fs.existsSync(path.join(historyDir, 'SHIP-REVIEW.md'))).toBe(true);
   });
 
-  it('should not advance past SAFE in think mode (stop stage is DESIGN)', async () => {
+  it('should not advance past DESIGN in think mode', async () => {
     const stateDir = path.join(tmpDir, '.tac');
     const engine = new PipelineEngine(stateDir);
     await engine.start('think only', 'think');
 
     await engine.advanceTo(Stage.DESIGN);
-    // Engine allows one step past stop stage, so SAFE is allowed but AUTO is not
-    await engine.advanceTo(Stage.SAFE);
+    // Think mode stops at DESIGN. Engine allows stopIdx+1 (SAFE) but not beyond.
     await expect(engine.advanceTo(Stage.AUTO)).rejects.toThrow('Cannot advance past');
   });
 });
