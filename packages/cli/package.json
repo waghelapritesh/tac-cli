@@ -1,0 +1,26 @@
+{
+  "name": "tac-cli",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "tac": "dist/index.js"
+  },
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --dts",
+    "dev": "tsup src/index.ts --format esm --watch",
+    "test": "vitest run",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@clack/prompts": "^0.9.0",
+    "commander": "^13.1.0",
+    "@tac/core": "*",
+    "@tac/providers": "*",
+    "@tac/tools": "*"
+  },
+  "devDependencies": {
+    "tsup": "^8.4.0",
+    "vitest": "^3.1.0"
+  }
+}

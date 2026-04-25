@@ -1,61 +1,24 @@
 {
-  "name": "tac-ai",
-  "version": "6.1.0",
-  "description": "TAC (Think. Architect. Code.) — Standalone AI coding CLI with pipeline-driven development",
-  "type": "module",
-  "bin": {
-    "tac2": "dist/cli.js",
-    "tac-cc": "dist/cli.js"
-  },
+  "name": "tac-cli-workspace",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
-    "build": "tsup",
-    "dev": "tsup --watch",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "lint": "tsc --noEmit",
-    "prepublishOnly": "npm run build"
-  },
-  "files": [
-    "dist",
-    "README.md",
-    "LICENSE"
-  ],
-  "keywords": [
-    "tac",
-    "ai",
-    "cli",
-    "coding-assistant",
-    "developer-tools",
-    "pipeline",
-    "claude",
-    "openai",
-    "gemini",
-    "ollama"
-  ],
-  "author": "Pritesh Waghela",
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/waghelapritesh/tac-cli.git"
-  },
-  "homepage": "https://github.com/waghelapritesh/tac",
-  "engines": {
-    "node": ">=20.0.0"
-  },
-  "dependencies": {
-    "@anthropic-ai/sdk": "^0.91.1",
-    "@google/generative-ai": "^0.24.1",
-    "chalk": "^5.6.2",
-    "commander": "^14.0.3",
-    "fast-glob": "^3.3.3",
-    "ollama": "^0.6.3",
-    "openai": "^6.34.0",
-    "ora": "^9.4.0"
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "dev": "turbo run dev",
+    "lint": "turbo run lint",
+    "clean": "turbo run clean"
   },
   "devDependencies": {
-    "@types/node": "^25.6.0",
-    "tsup": "^8.5.1",
-    "typescript": "^6.0.3",
-    "vitest": "^4.1.5"
-  }
+    "turbo": "^2.4.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.1.0",
+    "@types/node": "^22.0.0"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "packageManager": "npm@10.0.0"
 }
