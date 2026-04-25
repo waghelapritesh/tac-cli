@@ -6,6 +6,7 @@ import { AIRouter } from '../providers/router.js';
 import { Settings } from '../config/settings.js';
 import { AuthManager } from '../config/auth.js';
 import type { Message } from '../providers/types.js';
+import { TUIScreen } from '../tui/screen.js';
 
 const COMMANDS = ['quit', 'exit', 'help', 'clear', 'model', 'status', 'settings'];
 
@@ -113,7 +114,143 @@ export class TacRepl {
     }
   }
 
+  /**
+   * Check if we can use full-screen TUI (TTY + large enough terminal).
+   */
+  private canUseTUI(): boolean {
+    if (!process.stdin.isTTY || !process.stdout.isTTY) return false;
+    const cols = process.stdout.columns || 0;
+    const rows = process.stdout.rows || 0;
+    return cols >= 60 && rows >= 15;
+  }
+
   async start(): Promise<void> {
+    if (this.canUseTUI()) {
+      await this.startTUI();
+    } else {
+      await this.startClassicRepl();
+    }
+  }
+
+  /**
+   * Full-screen TUI mode.
+   */
+  private async startTUI(): Promise<void> {
+    // Read version
+    let version = '6.0.0';
+    try {
+      const pkgPath = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..', '..', 'package.json');
+      if (fs.existsSync(pkgPath)) {
+        const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
+        version = pkg.version;
+      }
+    } catch {}
+
+    const tui = new TUIScreen({
+      version,
+      provider: this.settings.defaultProvider,
+      model: this.settings.defaultModel,
+      profile: this.settings.profile,
+    });
+
+    // Load history
+    try {
+      if (fs.existsSync(this.historyFile)) {
+        const lines = fs.readFileSync(this.historyFile, 'utf-8').split('\n').filter(Boolean);
+        // Input handler will use this for up/down arrow
+        (tui as any).input?.setHistory?.(lines.slice(-1000));
+      }
+    } catch {}
+
+    return new Promise<void>((resolve) => {
+      tui.onQuit(() => {
+        tui.stop();
+        resolve();
+      });
+
+      tui.onLine(async (line: string) => {
+        if (!line) {
+          tui.render();
+          return;
+        }
+
+        // Save to history file
+        this.appendHistory(line);
+
+        // Handle slash commands
+        if (this.isCommand(line)) {
+          const { name, args } = this.parseCommand(line);
+          const result = this.handleCommand(name, args);
+          if (result === '__QUIT__') {
+            tui.stop();
+            resolve();
+            return;
+          }
+          if (result) {
+            tui.addMessage('system', result);
+          }
+          tui.render();
+          return;
+        }
+
+        // Handle TAC commands (non-slash)
+        const parts = line.split(/\s+/);
+        const cmd = parts[0].toLowerCase();
+        const cmdArgs = parts.slice(1).join(' ');
+
+        if (cmd === 'quit' || cmd === 'exit') {
+          tui.stop();
+          resolve();
+          return;
+        }
+
+        if (cmd === 'help') {
+          tui.addMessage('system', [
+            'Commands:',
+            '  new <idea>     Full pipeline (ASK\u2192DESIGN\u2192SAFE\u2192AUTO\u2192SHIP)',
+            '  build <feat>   Smart build',
+            '  think <idea>   Explore only',
+            '  go             Resume from checkpoint',
+            '  ship           Safety + review + PR',
+            '  do <action>    Advanced operations',
+            '  settings       Configure provider + API key',
+            '  status         Current progress',
+            '  dashboard      Toggle dashboard view',
+            '  /help          Slash commands',
+            '  quit           Exit',
+          ].join('\n'));
+          return;
+        }
+
+        if (cmd === 'status') {
+          const result = this.handleCommand('status');
+          if (result) tui.addMessage('system', result);
+          return;
+        }
+
+        if (cmd === 'settings') {
+          tui.addMessage('system', 'Use `tac settings` from command line to configure.');
+          return;
+        }
+
+        // Chat input — send to AI
+        tui.addMessage('user', line);
+
+        // Start streaming assistant response
+        tui.getChat().addMessage('assistant', '', '');
+        await this.processInput(line, (text) => {
+          tui.appendToAssistant(text);
+        });
+      });
+
+      tui.start();
+    });
+  }
+
+  /**
+   * Classic readline REPL (fallback for non-TTY / small terminals).
+   */
+  private async startClassicRepl(): Promise<void> {
     const rl = readline.createInterface({
       input: process.stdin,
       output: process.stdout,
