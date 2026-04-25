@@ -18,6 +18,9 @@ import { GitTool } from '../tools/git.js';
 import { Settings } from '../config/settings.js';
 import { AuthManager } from '../config/auth.js';
 import { AIRouter } from '../providers/router.js';
+import { SessionManager } from '../session/manager.js';
+import { PipelineEventBus } from '../agents/events.js';
+import { DashboardManager } from '../dashboard/manager.js';
 import type { QAPair } from '../pipeline/stages/ask.js';
 import type { AIProvider } from '../providers/types.js';
 import fs from 'fs';
@@ -49,6 +52,29 @@ export async function runPipeline(description: string, mode: 'full' | 'think'): 
   const engine = new PipelineEngine('.tac');
   const registry = createToolRegistry();
   const aiTools = registry.toAITools();
+  const session = new SessionManager(process.cwd());
+  const bus = new PipelineEventBus();
+  const dashboardMgr = new DashboardManager(bus);
+
+  // Initialize session
+  await session.init();
+
+  // Check for existing lock
+  const lockCheck = await session.checkLock();
+  if (lockCheck.locked && !lockCheck.stale) {
+    console.log(chalk.red('Another TAC instance is running. Use `tac go` to resume or wait.'));
+    return;
+  }
+  if (lockCheck.locked && lockCheck.stale) {
+    console.log(chalk.yellow('Cleaning up stale lock from crashed session...'));
+    await session.releaseLock();
+  }
+
+  // Acquire lock and start heartbeat
+  await session.createLock(description);
+  session.startHeartbeat();
+  dashboardMgr.setFeature(description);
+  dashboardMgr.start();
 
   // Get AI provider
   let provider: AIProvider;
@@ -205,10 +231,45 @@ export async function runPipeline(description: string, mode: 'full' | 'think'): 
       console.log(chalk.yellow.bold(`AUTO: PARTIAL — ${autoResult.tasksCompleted}/${autoResult.totalTasks} tasks, ${autoResult.tasksFailed} failed`));
     }
 
+    await engine.advanceTo(Stage.SHIP);
+
+    // === SHIP STAGE ===
+    console.log(chalk.cyan.bold('\n=== SHIP Stage ===\n'));
+    const { ShipStage } = await import('../pipeline/stages/ship.js');
+    const shipStage = new ShipStage();
+    const shipResult = await shipStage.execute(
+      engine.getState().featureId,
+      provider,
+      registry,
+      historyDir,
+    );
+
+    engine.setStageData('ship_result', {
+      success: shipResult.success,
+      prCreated: shipResult.prCreated,
+      prUrl: shipResult.prUrl,
+      findingsCount: shipResult.reviewResult.findings.length,
+    });
+
+    if (shipResult.success) {
+      console.log(chalk.green.bold(`SHIP: ${shipResult.summary}`));
+    } else {
+      console.log(chalk.red.bold(`SHIP: ${shipResult.summary}`));
+      shipResult.reviewResult.findings
+        .filter(f => f.severity === 'CRITICAL')
+        .forEach(f => console.log(chalk.red(`  CRITICAL: ${f.description}`)));
+    }
+
     await engine.advanceTo(Stage.DONE);
     console.log(chalk.green.bold('\nPipeline complete.'));
   } catch (err: any) {
     await engine.fail(err.message);
     console.log(chalk.red(`Pipeline failed: ${err.message}`));
+  } finally {
+    // Always clean up session
+    dashboardMgr.stop();
+    session.stopHeartbeat();
+    session.removeHeartbeat();
+    await session.releaseLock();
   }
 }
