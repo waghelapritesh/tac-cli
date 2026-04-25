@@ -31,8 +31,8 @@ export const STAGE_ORDER: Stage[] = [
 
 /**
  * For 'think' mode, pipeline stops after DESIGN.
- * For 'full' mode, pipeline runs through SAFE (AUTO/SHIP come in Plan 3).
+ * For 'full' mode, pipeline runs through AUTO (SHIP comes in Plan 5).
  */
 export function getStopStage(mode: 'full' | 'think'): Stage {
-  return mode === 'think' ? Stage.DESIGN : Stage.SAFE;
+  return mode === 'think' ? Stage.DESIGN : Stage.AUTO;
 }

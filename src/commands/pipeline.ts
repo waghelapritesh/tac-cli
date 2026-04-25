@@ -5,6 +5,7 @@ import { Stage } from '../pipeline/types.js';
 import { AskStage, parseAskResponse } from '../pipeline/stages/ask.js';
 import { DesignStage, parseDesignApproaches } from '../pipeline/stages/design.js';
 import { SafeStage, parseSafeResponse } from '../pipeline/stages/safe.js';
+import { AutoStage } from '../pipeline/stages/auto.js';
 import { ToolRegistry } from '../tools/registry.js';
 import { ToolExecutor } from '../tools/executor.js';
 import { ReadTool } from '../tools/read.js';
@@ -165,6 +166,45 @@ export async function runPipeline(description: string, mode: 'full' | 'think'): 
     verdict.warnings.forEach(w => console.log(chalk.yellow(`  WARNING: ${w}`)));
 
     engine.setStageData('safe_verdict', verdict);
+
+    if (!verdict.pass) {
+      console.log(chalk.red('\nSAFE stage failed. Fix issues before proceeding.'));
+      await engine.advanceTo(Stage.DONE);
+      return;
+    }
+
+    await engine.advanceTo(Stage.AUTO);
+
+    // === AUTO STAGE ===
+    console.log(chalk.cyan.bold('\n=== AUTO Stage ===\n'));
+    const autoStage = new AutoStage();
+    const autoResult = await autoStage.execute(
+      spec,
+      engine.getState().featureId,
+      provider,
+      registry,
+      {
+        workDir: process.cwd(),
+        stackProfile: 'auto-detected',
+        learnings: [],
+      },
+      historyDir,
+    );
+
+    engine.setStageData('auto_result', {
+      success: autoResult.success,
+      totalWaves: autoResult.totalWaves,
+      totalTasks: autoResult.totalTasks,
+      tasksCompleted: autoResult.tasksCompleted,
+      tasksFailed: autoResult.tasksFailed,
+    });
+
+    if (autoResult.success) {
+      console.log(chalk.green.bold(`AUTO: COMPLETE — ${autoResult.tasksCompleted}/${autoResult.totalTasks} tasks across ${autoResult.totalWaves} waves`));
+    } else {
+      console.log(chalk.yellow.bold(`AUTO: PARTIAL — ${autoResult.tasksCompleted}/${autoResult.totalTasks} tasks, ${autoResult.tasksFailed} failed`));
+    }
+
     await engine.advanceTo(Stage.DONE);
     console.log(chalk.green.bold('\nPipeline complete.'));
   } catch (err: any) {
