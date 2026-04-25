@@ -4,8 +4,8 @@
   "description": "TAC (Think. Architect. Code.) — Standalone AI coding CLI with pipeline-driven development",
   "type": "module",
   "bin": {
-    "tac-cc": "./dist/cli.js",
-    "tac-ai": "./dist/cli.js"
+    "tac2": "./dist/cli.js",
+    "tac-cc": "./dist/cli.js"
   },
   "scripts": {
     "build": "tsup",
